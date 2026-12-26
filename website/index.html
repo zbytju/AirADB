@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="description" content="AirADB — 原生 SwiftUI macOS 热点桥接与无线 ADB 调试工作台。自动发现互联网共享热点下的 Android 手机与智能手表，一键 USB 转无线调试、免小屏输密码下发热点 Wi-Fi、自检 TUN 路由共存并自愈本地网络权限异常。" />
+  <meta property="og:title" content="AirADB — 拔掉数据线，无线 ADB 一键直达" />
+  <meta property="og:description" content="热点桥接监控 · TUN 路由共存自检 · 免输密码下发 Wi-Fi · No route to host 自动自愈 · Universal 2 原生 macOS 应用。" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232473eb'/%3E%3Cstop offset='100%25' stop-color='%23734de6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='108' height='108' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 48c13-13 35-13 48 0' fill='none' stroke='%23ffffff' stroke-width='6.2' stroke-linecap='round'/%3E%3Cpath d='M40 59c8-8 20-8 28 0' fill='none' stroke='%23ffffff' stroke-width='6.2' stroke-linecap='round' opacity='0.92'/%3E%3Ccircle cx='54' cy='70' r='5.2' fill='%23ffffff'/%3E%3Crect x='25' y='78' width='58' height='11' rx='5.5' fill='%23ffffff' opacity='0.24'/%3E%3Ccircle cx='35' cy='83.5' r='2.5' fill='%2334d399'/%3E%3Ccircle cx='44' cy='83.5' r='2.5' fill='%23ffffff' opacity='0.85'/%3E%3C/svg%3E" />
+  <title>AirADB — 热点桥接与无线 ADB 调试工作台</title>
+  <script>document.documentElement.classList.add('js-anim');</script>
+
+  <style>
+    :root {
+      --bg-page: #ffffff;
+      --bg-subtle: #f5f5f7;
+      --bg-card: rgba(255, 255, 255, 0.84);
+      --text-primary: #1d1d1f;
+      --text-secondary: #6e6e73;
+      --text-tertiary: #86868b;
+      --border-hairline: rgba(0, 0, 0, 0.08);
+      --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.03);
+      --shadow-card-hover: 0 14px 40px rgba(0, 0, 0, 0.07), 0 2px 6px rgba(0, 0, 0, 0.04);
+      --shadow-window: 0 36px 80px -18px rgba(29, 29, 31, 0.2), 0 12px 30px -10px rgba(36, 115, 235, 0.18);
+      --apple-blue: #0071e3;
+      --air-gradient: linear-gradient(135deg, #2473eb 0%, #5856d6 52%, #7c3aed 100%);
+      --radius-bento: 28px;
+      --radius-pill: 9999px;
+      --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-expo-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-spring: cubic-bezier(0.22, 1.24, 0.36, 1);
+      --ease-soft: cubic-bezier(0.25, 1, 0.5, 1);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; background: var(--bg-page); color: var(--text-primary); font-family: var(--font-sans); }
+    body { background: var(--bg-page); color: var(--text-primary); line-height: 1.5; overflow-x: hidden; }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+    a { color: inherit; text-decoration: none; }
+    code, pre { font-family: var(--font-mono); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .container { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Sticky Navbar */
+    .navbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 100; height: 54px;
+      background: rgba(255, 255, 255, 0.78); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+    .navbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: -0.015em; }
+    .brand-icon { width: 28px; height: 28px; border-radius: 7px; box-shadow: 0 2px 8px rgba(36, 115, 235, 0.28); object-fit: cover; }
+    .brand-sub { font-size: 12px; font-weight: 500; color: var(--text-tertiary); margin-left: -2px; }
+    .nav-right { display: flex; align-items: center; gap: 22px; }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13px; color: var(--text-secondary); }
+    .nav-links a { transition: color 0.2s ease; }
+    .nav-links a:hover { color: var(--text-primary); }
+    .nav-cta {
+      display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 14px;
+      border-radius: var(--radius-pill); background: var(--text-primary); color: #ffffff;
+      font-size: 12px; font-weight: 500; transition: transform 0.25s var(--ease-apple), background 0.2s ease;
+    }
+    .nav-cta:hover { background: #000000; transform: translateY(-0.5px); }
+    .nav-cta svg { width: 13px; height: 13px; }
+
+    /* Hero */
+    .hero {
+      position: relative; padding: 112px 0 88px; overflow: hidden;
+      background: radial-gradient(900px 520px at 78% 18%, rgba(36, 115, 235, 0.09), transparent 65%),
+                  radial-gradient(640px 420px at 88% 68%, rgba(124, 58, 237, 0.08), transparent 65%),
+                  radial-gradient(680px 420px at 12% 24%, rgba(16, 185, 129, 0.06), transparent 65%),
+                  #ffffff;
+    }
+    .hero-grid { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr); align-items: center; gap: 44px; }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: var(--radius-pill);
+      background: rgba(245, 245, 247, 0.92); border: 1px solid rgba(0, 0, 0, 0.06);
+      font-size: 12.5px; font-weight: 500; color: var(--text-secondary); margin-bottom: 22px; backdrop-filter: blur(8px);
+    }
+    .hero-eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--air-gradient); box-shadow: 0 0 0 3px rgba(36, 115, 235, 0.16); }
+    .hero-title { font-size: clamp(38px, 4.9vw, 60px); font-weight: 700; line-height: 1.08; letter-spacing: -0.035em; margin-bottom: 22px; }
+    .aurora-text { background: var(--air-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .hero-subtitle { font-size: clamp(16px, 1.55vw, 18.5px); line-height: 1.65; color: var(--text-secondary); max-width: 510px; margin-bottom: 32px; }
+
+    /* Download Block */
+    .download-block { display: flex; flex-direction: column; align-items: flex-start; gap: 11px; }
+    .download-block.centered { align-items: center; text-align: center; }
+    .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .download-block.centered .cta-row { justify-content: center; }
+
+    .btn-primary {
+      position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      height: 54px; padding: 0 28px; border-radius: var(--radius-pill); background: var(--text-primary); color: #ffffff;
+      font-size: 15.5px; font-weight: 600; letter-spacing: -0.015em;
+      box-shadow: 0 10px 28px rgba(29, 29, 31, 0.18), 0 1px 2px rgba(0, 0, 0, 0.12);
+      transition: transform 0.36s var(--ease-spring), box-shadow 0.36s var(--ease-expo-out), background 0.2s ease;
+    }
+    .btn-primary::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.26) 48%, transparent 74%);
+      transform: translateX(-140%); pointer-events: none;
+    }
+    .btn-primary:hover::after, .btn-primary.sheen-run::after { animation: btnSheen 1.1s var(--ease-expo-out) forwards; }
+    @keyframes btnSheen { from { transform: translateX(-140%); } to { transform: translateX(140%); } }
+    .btn-primary:hover { background: #000000; transform: translateY(-2px); box-shadow: 0 16px 36px rgba(29, 29, 31, 0.22); }
+    .btn-primary svg, .btn-secondary svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+    .btn-secondary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 54px; padding: 0 22px; border-radius: var(--radius-pill);
+      background: rgba(245, 245, 247, 0.94); border: 1px solid rgba(0, 0, 0, 0.09);
+      color: var(--text-primary); font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em;
+      transition: transform 0.3s var(--ease-spring), background 0.2s ease, border-color 0.2s ease;
+    }
+    .btn-secondary:hover { background: #ffffff; border-color: rgba(36, 115, 235, 0.35); transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.06); }
+
+    .meta-line { font-size: 13px; color: var(--text-tertiary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .meta-line .sep { opacity: 0.45; }
+    .backup-row { font-size: 12.5px; color: var(--text-tertiary); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -2px; }
+    .backup-link { font-size: 12.5px; color: var(--apple-blue); font-weight: 500; padding: 2px 4px; border-radius: 6px; }
+    .backup-link:hover { text-decoration: underline; background: rgba(0, 113, 227, 0.06); }
+
+    .hero-highlights {
+      display: flex; flex-wrap: wrap; gap: 16px 22px; margin-top: 30px; padding-top: 22px;
+      border-top: 1px solid var(--border-hairline); max-width: 520px;
+    }
+    .hero-highlight-item { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+    .hero-highlight-item svg { width: 15px; height: 15px; color: #2473eb; flex-shrink: 0; }
+
+    /* Interactive macOS Dashboard Simulator */
+    .mockup-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; position: relative; }
+    .mockup-controls {
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;
+      padding: 6px 10px; border-radius: var(--radius-pill);
+      background: rgba(245, 245, 247, 0.88); border: 1px solid var(--border-hairline); backdrop-filter: blur(12px);
+    }
+    .ctrl-pill { font-size: 11.5px; font-weight: 600; padding: 5px 12px; border-radius: var(--radius-pill); color: var(--text-secondary); transition: all 0.22s var(--ease-apple); }
+    .ctrl-pill.is-active { background: #ffffff; color: var(--text-primary); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08); }
+
+    .stage-wrap { width: 100%; perspective: 1400px; transform-style: preserve-3d; }
+    .stage-tilt { will-change: transform; transform-style: preserve-3d; transition: transform 0.55s var(--ease-expo-out); }
+
+    .mac-window {
+      width: 100%; max-width: 540px; margin: 0 auto; border-radius: 24px; overflow: hidden;
+      background: rgba(255, 255, 255, 0.96); border: 1px solid rgba(0, 0, 0, 0.09);
+      box-shadow: var(--shadow-window); position: relative;
+    }
+    .mac-topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 16px; background: #f5f5f7; border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      font-size: 11.5px; font-weight: 600; color: var(--text-primary);
+    }
+    .traffic-lights { display: inline-flex; align-items: center; gap: 6px; }
+    .traffic-lights i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+    .tl-r { background: #ff5f57; } .tl-y { background: #febc2e; } .tl-g { background: #28c840; }
+    .topbar-status-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px;
+      background: rgba(16, 185, 129, 0.13); color: #059669; font-size: 11px; font-weight: 700;
+    }
+
+    .mac-body {
+      position: relative; min-height: 410px; padding: 16px;
+      background: radial-gradient(360px 220px at 90% 8%, rgba(36, 115, 235, 0.09), transparent 70%),
+                  radial-gradient(280px 200px at 8% 92%, rgba(124, 58, 237, 0.07), transparent 70%),
+                  #fbfbfd;
+    }
+    .m-view { display: none; flex-direction: column; gap: 11px; }
+    .m-view.is-active { display: flex; }
+    .m-view.is-active > * { animation: cardRise 0.54s var(--ease-expo-out) both; }
+    .m-view.is-active > *:nth-child(2) { animation-delay: 55ms; }
+    .m-view.is-active > *:nth-child(3) { animation-delay: 110ms; }
+    @keyframes cardRise { from { opacity: 0; transform: translate3d(0, 12px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
+
+    .mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .mini-stat {
+      background: #ffffff; border: 1px solid rgba(0, 0, 0, 0.06); border-radius: 14px; padding: 10px 11px;
+    }
+    .mini-stat .k { font-size: 10.5px; color: var(--text-tertiary); font-weight: 600; margin-bottom: 4px; }
+    .mini-stat .v { font-size: 12.5px; font-weight: 700; color: var(--text-primary); }
+    .mini-stat .sub { font-size: 10.5px; color: #059669; margin-top: 3px; font-family: var(--font-mono); }
+
+    .sim-card {
+      background: #ffffff; border: 1px solid rgba(0, 0, 0, 0.06); border-radius: 16px; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .sim-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 600; color: var(--text-tertiary); padding-bottom: 5px; border-bottom: 1px solid rgba(0, 0, 0, 0.05); }
+    .sim-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 11px; background: #f8f9fc; font-size: 11.5px;
+    }
+    .sim-row strong { display: block; font-size: 12px; color: var(--text-primary); }
+    .sim-row span { font-size: 10.5px; color: var(--text-tertiary); font-family: var(--font-mono); }
+    .sim-btn {
+      flex-shrink: 0; font-size: 10.5px; font-weight: 600; padding: 5px 10px; border-radius: 8px;
+      background: #ffffff; border: 1px solid rgba(36, 115, 235, 0.28); color: #2473eb;
+      transition: all 0.2s ease;
+    }
+    .sim-btn:hover { background: #2473eb; color: #ffffff; }
+    .sim-btn.is-active { background: #7c3aed; border-color: #7c3aed; color: #ffffff; }
+
+    .terminal-box {
+      padding: 13px 14px; border-radius: 16px; background: #16171d; color: #e5e7eb;
+      font-family: var(--font-mono); font-size: 11px; line-height: 1.65;
+    }
+    .terminal-box .ok { color: #34d399; }
+    .terminal-box .warn { color: #fbbf24; }
+    .terminal-box .accent { color: #93c5fd; }
+    .terminal-box .dim { color: #94a3b8; }
+
+    /* Bento Features */
+    .features-section { padding: 92px 0; background: var(--bg-subtle); }
+    .section-head { max-width: 650px; margin: 0 auto 52px; text-align: center; }
+    .section-kicker { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; background: var(--air-gradient); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 10px; }
+    .section-title { font-size: clamp(30px, 3.8vw, 44px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 14px; }
+    .section-desc { font-size: 16.5px; color: var(--text-secondary); line-height: 1.6; }
+
+    .bento-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+    .bento-card {
+      background: var(--bg-card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: var(--shadow-card);
+      border-radius: var(--radius-bento); padding: 30px; display: flex; flex-direction: column;
+      justify-content: space-between; gap: 18px; position: relative; overflow: hidden;
+      transition: transform 0.35s var(--ease-apple), box-shadow 0.35s ease;
+    }
+    .bento-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-card-hover); }
+    .span-7 { grid-column: span 7; }
+    .span-5 { grid-column: span 5; }
+    .span-4 { grid-column: span 4; }
+    .span-12 { grid-column: span 12; }
+
+    .bento-icon {
+      width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+      background: linear-gradient(135deg, rgba(36, 115, 235, 0.14), rgba(124, 58, 237, 0.14)); color: #2473eb;
+    }
+    .bento-icon svg { width: 22px; height: 22px; }
+    .bento-card h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-top: 12px; margin-bottom: 8px; }
+    .bento-card p { font-size: 14.5px; color: var(--text-secondary); line-height: 1.68; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+    .soft-chip { font-size: 12px; font-weight: 500; padding: 5px 11px; border-radius: 9px; background: rgba(0, 0, 0, 0.045); color: var(--text-secondary); }
+
+    /* Quick Start & Download Section */
+    .guide-section { padding: 88px 0; background: #ffffff; }
+    .steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-bottom: 28px; }
+    .step-card {
+      background: var(--bg-subtle); border: 1px solid rgba(0, 0, 0, 0.05); border-radius: 22px; padding: 26px;
+    }
+    .step-num {
+      display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9px;
+      background: var(--air-gradient); color: #ffffff; font-size: 13px; font-weight: 700; margin-bottom: 14px;
+    }
+    .step-card h4 { font-size: 16.5px; font-weight: 700; margin-bottom: 8px; }
+    .step-card p { font-size: 13.5px; color: var(--text-secondary); line-height: 1.65; }
+
+    .cmd-strip {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;
+      padding: 18px 22px; border-radius: 18px; background: #16171d; color: #e5e7eb;
+    }
+    .cmd-strip code { font-size: 13px; color: #93c5fd; }
+    .copy-btn {
+      padding: 8px 16px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, 0.14); color: #ffffff;
+      font-size: 12.5px; font-weight: 600; transition: background 0.2s ease;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.24); }
+
+    .cta-section {
+      padding: 84px 0 96px; background: var(--bg-subtle); text-align: center;
+    }
+    .cta-box {
+      max-width: 780px; margin: 0 auto; padding: 48px 34px; border-radius: 32px;
+      background: rgba(255, 255, 255, 0.9); border: 1px solid rgba(0, 0, 0, 0.06); box-shadow: var(--shadow-card);
+    }
+    .cta-box h2 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 700; letter-spacing: -0.03em; margin-bottom: 12px; }
+    .cta-box p { font-size: 15.5px; color: var(--text-secondary); max-width: 540px; margin: 0 auto 28px; }
+
+    .footer { border-top: 1px solid var(--border-hairline); background: #ffffff; padding: 28px 0 36px; font-size: 12.5px; color: var(--text-tertiary); }
+    .footer-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .footer-links { display: flex; align-items: center; gap: 18px; }
+    .footer-links a:hover { color: var(--text-primary); }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+      background: rgba(29, 29, 31, 0.92); color: #ffffff; padding: 10px 18px; border-radius: var(--radius-pill);
+      font-size: 13px; font-weight: 500; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22); z-index: 200;
+      transition: opacity 0.25s ease, transform 0.25s var(--ease-apple);
+    }
+    .toast.is-visible { opacity: 1; transform: translate(-50%, 0); }
+
+    /* Motion System */
+    .line-mask { display: block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+    .line-inner { display: inline-block; will-change: transform, opacity; }
+    .js-anim .navbar { opacity: 0; transform: translate3d(0, -18px, 0); transition: opacity 0.8s var(--ease-expo-out), transform 0.85s var(--ease-expo-out); }
+    .js-anim.hero-entered .navbar { opacity: 1; transform: translate3d(0, 0, 0); }
+    .js-anim .line-inner { opacity: 0; transform: translate3d(0, 114%, 0) skewY(2.2deg); filter: blur(6px); transition: transform 1.05s var(--ease-expo-out) var(--d, 0ms), opacity 0.72s var(--ease-soft) var(--d, 0ms), filter 0.85s var(--ease-expo-out) var(--d, 0ms); }
+    .js-anim.hero-entered .line-inner { opacity: 1; transform: translate3d(0, 0, 0) skewY(0deg); filter: blur(0); }
+    .js-anim .hero-anim { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.965); filter: blur(8px); transition: transform 0.96s var(--ease-expo-out) var(--d, 0ms), opacity 0.72s var(--ease-soft) var(--d, 0ms), filter 0.84s var(--ease-expo-out) var(--d, 0ms); }
+    .js-anim.hero-entered .hero-anim { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+    .js-anim .reveal { opacity: 0; transform: translate3d(0, 40px, 0) scale(0.96); filter: blur(8px); transition: transform 1s var(--ease-expo-out) var(--stagger, 0ms), opacity 0.75s var(--ease-soft) var(--stagger, 0ms), filter 0.85s var(--ease-expo-out) var(--stagger, 0ms); }
+    .js-anim .reveal.is-in { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+
+    @media (prefers-reduced-motion: reduce) {
+      .js-anim .navbar, .js-anim .line-inner, .js-anim .hero-anim, .js-anim .reveal { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+      html { scroll-behavior: auto; }
+    }
+    @media (max-width: 960px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+      .span-7, .span-5, .span-4 { grid-column: span 12; }
+      .steps-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .nav-links { display: none; }
+      .hero { padding: 92px 0 60px; }
+      .mini-stats { grid-template-columns: 1fr; }
+      .footer-inner { flex-direction: column; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="container navbar-inner">
+      <a href="#top" class="brand">
+        <img class="brand-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232473eb'/%3E%3Cstop offset='100%25' stop-color='%23734de6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='108' height='108' rx='24' fill='url(%23g)'/%3E%3Cpath d='M30 48c13-13 35-13 48 0' fill='none' stroke='%23ffffff' stroke-width='6.2' stroke-linecap='round'/%3E%3Cpath d='M40 59c8-8 20-8 28 0' fill='none' stroke='%23ffffff' stroke-width='6.2' stroke-linecap='round' opacity='0.92'/%3E%3Ccircle cx='54' cy='70' r='5.2' fill='%23ffffff'/%3E%3Crect x='25' y='78' width='58' height='11' rx='5.5' fill='%23ffffff' opacity='0.24'/%3E%3Ccircle cx='35' cy='83.5' r='2.5' fill='%2334d399'/%3E%3Ccircle cx='44' cy='83.5' r='2.5' fill='%23ffffff' opacity='0.85'/%3E%3C/svg%3E" alt="AirADB 图标" />
+        <span>AirADB</span>
+        <span class="brand-sub">macOS</span>
+      </a>
+      <div class="nav-right">
+        <nav class="nav-links" aria-label="页面导航">
+          <a data-hub href="#">返回作品集</a>
+          <a href="#features">核心特性</a>
+          <a href="#guide">快速开始</a>
+          <a data-gh-repo href="#" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </nav>
+        <a class="nav-cta" data-dmg href="#" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>下载 DMG</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-eyebrow hero-anim" style="--d: 40ms;">
+            <span class="hero-eyebrow-dot"></span>
+            <span>原生 SwiftUI · Universal 2 · MIT 开源</span>
+          </div>
+
+          <h1 class="hero-title">
+            <span class="line-mask"><span class="line-inner" style="--d: 120ms;">Mac 变身调试热点，</span></span>
+            <span class="line-mask"><span class="line-inner" style="--d: 220ms;">无线 ADB <span class="aurora-text">一键直达。</span></span></span>
+          </h1>
+
+          <p class="hero-subtitle hero-anim" style="--d: 320ms;">
+            专为在隔离局域网环境下调试 Android 手机与智能手表打造的 macOS 独立控制台。配合系统原生「互联网共享」实时发现热点设备、免小屏输入密码推送 Wi-Fi、自检 TUN 代理路由共存并自动修复本地网络断连。
+          </p>
+
+          <div class="download-block hero-anim" style="--d: 420ms;">
+            <div class="cta-row">
+              <a class="btn-primary" id="heroDownloadBtn" data-dmg href="#" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>下载 macOS 安装包 (.dmg)</span>
+              </a>
+              <a class="btn-secondary" data-gh-repo href="#" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.22-3.37-1.22-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.36 9.36 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.64 1.03 2.76 0 3.94-2.34 4.81-4.57 5.06.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/></svg>
+                <span>GitHub 源码</span>
+              </a>
+            </div>
+            <div class="meta-line tabular-nums">
+              <span>v1.0.0</span><span class="sep">·</span>
+              <span>macOS 13.0+</span><span class="sep">·</span>
+              <span>Apple Silicon &amp; Intel 通用</span>
+            </div>
+            <div class="backup-row">
+              <span>便携压缩包：</span>
+              <a class="backup-link" data-zip href="#" rel="noopener noreferrer">AirADB-v1.0.0-macOS-universal.zip</a>
+              <span>·</span>
+              <a class="backup-link" data-gh-release href="#" target="_blank" rel="noopener noreferrer">查看 Release 说明</a>
+            </div>
+          </div>
+
+          <div class="hero-highlights hero-anim" style="--d: 500ms;">
+            <span class="hero-highlight-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>热点客户端自动发现</span>
+            </span>
+            <span class="hero-highlight-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>TUN 代理路由共存自检</span>
+            </span>
+            <span class="hero-highlight-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>防休眠 + 25s 无线保活</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Interactive Simulator -->
+        <div class="mockup-stage hero-anim" style="--d: 260ms;">
+          <div class="mockup-controls" role="tablist" aria-label="界面交互预览">
+            <button type="button" class="ctrl-pill is-active" role="tab" aria-selected="true" data-tab="dash">热点仪表盘</button>
+            <button type="button" class="ctrl-pill" role="tab" aria-selected="false" data-tab="clients">设备发现 &amp; 重连</button>
+            <button type="button" class="ctrl-pill" role="tab" aria-selected="false" data-tab="heal">权限异常自愈</button>
+          </div>
+
+          <div class="stage-wrap" id="stageWrap">
+            <div class="stage-tilt" id="stageTilt">
+              <div class="mac-window">
+                <div class="mac-topbar">
+                  <div class="traffic-lights"><i class="tl-r"></i><i class="tl-y"></i><i class="tl-g"></i></div>
+                  <span id="topbarTitle">AirADB — 热点无线调试工作台</span>
+                  <span class="topbar-status-pill" id="topbarBadge">热点运行中</span>
+                </div>
+
+                <div class="mac-body">
+                  <!-- Tab 1: Dashboard -->
+                  <div class="m-view is-active" data-view="dash">
+                    <div class="mini-stats">
+                      <div class="mini-stat">
+                        <div class="k">热点桥接</div>
+                        <div class="v">bridge100</div>
+                        <div class="sub">192.168.2.1/24</div>
+                      </div>
+                      <div class="mini-stat">
+                        <div class="k">TUN 共存自检</div>
+                        <div class="v">路由直通</div>
+                        <div class="sub">utun4 + bridge100</div>
+                      </div>
+                      <div class="mini-stat">
+                        <div class="k">ADB 服务</div>
+                        <div class="v">运行中</div>
+                        <div class="sub">无线 1 · USB 1</div>
+                      </div>
+                    </div>
+
+                    <div class="sim-card">
+                      <div class="sim-head">
+                        <span>已连接 ADB 设备</span>
+                        <span>端口 :5555</span>
+                      </div>
+                      <div class="sim-row">
+                        <div>
+                          <strong>DemoWatch（无线 ADB）</strong>
+                          <span>192.168.2.10:5555 · 78% · -48 dBm</span>
+                        </div>
+                        <button type="button" class="sim-btn" id="simAwakeBtn">开启防休眠</button>
+                      </div>
+                      <div class="sim-row">
+                        <div>
+                          <strong>DemoPhone（USB）</strong>
+                          <span>ABCDEF01 · Android 14 · 92%</span>
+                        </div>
+                        <button type="button" class="sim-btn" id="simTcpBtn">一键转无线</button>
+                      </div>
+                    </div>
+
+                    <div class="terminal-box" id="simDashLog">
+                      <div><span class="dim">[17:26:01]</span> <span class="ok">OK</span> 热点桥接 bridge100 已激活，子网直通未被 TUN 劫持</div>
+                      <div><span class="dim">[17:26:03]</span> <span class="accent">INFO</span> 无线保活心跳已启用（每 25 秒轻量探测）</div>
+                    </div>
+                  </div>
+
+                  <!-- Tab 2: Clients -->
+                  <div class="m-view" data-view="clients">
+                    <div class="sim-card">
+                      <div class="sim-head">
+                        <span>热点接入设备（ARP + DHCP 联合解析）</span>
+                        <span>bridge100</span>
+                      </div>
+                      <div class="sim-row">
+                        <div>
+                          <strong>DemoWatch · 在线</strong>
+                          <span>192.168.2.10 · aa:bb:cc:dd:ee:10</span>
+                        </div>
+                        <button type="button" class="sim-btn is-active" id="simConnectWatch">已连 ADB</button>
+                      </div>
+                      <div class="sim-row">
+                        <div>
+                          <strong>TestPhone · 在线</strong>
+                          <span>192.168.2.12 · aa:bb:cc:dd:ee:12</span>
+                        </div>
+                        <button type="button" class="sim-btn" id="simConnectPhone">连接 :5555</button>
+                      </div>
+                      <div class="sim-row">
+                        <div>
+                          <strong>OldDevice · 历史租约</strong>
+                          <span>192.168.2.2 · 未在 ARP 活跃表</span>
+                        </div>
+                        <span style="font-size:10.5px;color:#86868b;">仅记录</span>
+                      </div>
+                    </div>
+                    <div class="terminal-box">
+                      <div><span class="accent">原理</span>：联合解析 <code>/var/db/dhcpd_leases</code> 与 <code>arp -an -i bridge100</code>，自动区分当前在线设备与历史租约，并同步匹配已连无线 ADB 状态。</div>
+                    </div>
+                  </div>
+
+                  <!-- Tab 3: Auto-Heal -->
+                  <div class="m-view" data-view="heal">
+                    <div class="terminal-box">
+                      <div><span class="dim">[17:25:40]</span> <span class="accent">INFO</span> adb connect 192.168.2.10:5555</div>
+                      <div><span class="dim">[17:25:40]</span> <span class="warn">WARN</span> 返回 No route to host，正在 TCP 探测目标端口...</div>
+                      <div><span class="dim">[17:25:41]</span> <span class="warn">WARN</span> 端口 :5555 实际可达！判定为旧 ADB 进程缺少本地网络权限</div>
+                      <div><span class="dim">[17:25:42]</span> <span class="accent">INFO</span> 自动执行 adb kill-server &amp;&amp; adb start-server 重试...</div>
+                      <div><span class="dim">[17:25:43]</span> <span class="ok">OK</span> connected to 192.168.2.10:5555（无线调试已恢复）</div>
+                    </div>
+                    <div class="sim-card">
+                      <div class="sim-head"><span>为什么会出现 No route to host？</span><span>macOS 15+</span></div>
+                      <p style="font-size:12px;color:#6e6e73;line-height:1.65;">
+                        macOS 15+ 引入了严格的本地网络隐私控制。如果后台长期驻留的旧 <code>adb</code> 服务是由未获本地网络授权的父进程拉起的，即使能 <code>ping</code> 通热点设备，<code>adb connect</code> 也会报 <code>No route to host</code>。AirADB 内置 <code>NSLocalNetworkUsageDescription</code> 并在命中该场景时自动探测并重启恢复。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features-section" id="features">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-kicker">Core Capabilities</div>
+          <h2 class="section-title">把繁琐的命令行与网络排错，收进一个顺手窗口。</h2>
+          <p class="section-desc">面向隔离网络下的日常无线调试高频痛点，逐一给出工程级解法。</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card span-7 reveal" style="--stagger: 40ms;">
+            <div>
+              <div class="bento-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+              </div>
+              <h3>热点桥接监控 + TUN 代理路由共存自检</h3>
+              <p>实时读取 macOS 原生互联网共享 <code>bridge100</code> 网关、子网、上联网卡与内核转发开关；同步探测 <code>utun</code> 虚拟网卡及本地 Mihomo 服务，验证热点子网路由是否直通 <code>bridge100</code>，第一时间发现并提示路由冲突。</p>
+            </div>
+            <div class="chip-row">
+              <span class="soft-chip">bridge100 实时监测</span>
+              <span class="soft-chip">ARP + DHCP 联合发现</span>
+              <span class="soft-chip">TUN 路由共存检测</span>
+              <span class="soft-chip">直达系统共享设置</span>
+            </div>
+          </article>
+
+          <article class="bento-card span-5 reveal" style="--stagger: 100ms;">
+            <div>
+              <div class="bento-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </div>
+              <h3>免小屏输密码，一键下发热点 Wi-Fi</h3>
+              <p>面对智能手表等超小屏幕，无需手动戳键盘输密码：在 AirADB 中填入热点 SSID 与密码，直接通过 USB ADB 推送网络凭据、等待分配 IP，并自动串联 <code>adb tcpip 5555</code> 与无线连接。密码仅驻留内存，绝不落盘或写入日志。</p>
+            </div>
+            <div class="chip-row">
+              <span class="soft-chip">WPA2 / WPA3 / 无密码</span>
+              <span class="soft-chip">密码零落盘脱敏</span>
+            </div>
+          </article>
+
+          <article class="bento-card span-4 reveal" style="--stagger: 60ms;">
+            <div>
+              <div class="bento-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+              </div>
+              <h3>No route to host 自动自愈</h3>
+              <p>命中 macOS 本地网络权限继承导致的连接报错时，自动探测目标 TCP 端口连通性并重启 ADB 守护进程重试，告别反复手动 <code>kill-server</code>。</p>
+            </div>
+            <div class="chip-row"><span class="soft-chip">macOS 15+ 适配</span></div>
+          </article>
+
+          <article class="bento-card span-4 reveal" style="--stagger: 120ms;">
+            <div>
+              <div class="bento-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+              </div>
+              <h3>防休眠与 25 秒无线保活</h3>
+              <p>支持按设备一键切换防休眠策略（Wi-Fi 永不休眠 + 调试常亮），配合可选 25 秒轻量无线心跳，缓解穿戴设备熄屏断网问题。</p>
+            </div>
+            <div class="chip-row"><span class="soft-chip">按需开关</span><span class="soft-chip">一键恢复默认</span></div>
+          </article>
+
+          <article class="bento-card span-4 reveal" style="--stagger: 180ms;">
+            <div>
+              <div class="bento-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </div>
+              <h3>独立主窗口 + 状态栏快捷入口</h3>
+              <p>纯原生 Swift 6 + SwiftUI/AppKit 编译，零 Electron 体积负担，完整 Universal 2 双架构支持 Apple Silicon 与 Intel Mac。</p>
+            </div>
+            <div class="chip-row"><span class="soft-chip">Universal 2</span><span class="soft-chip">实时终端日志</span></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="guide-section" id="guide">
+      <div class="container">
+        <div class="section-head reveal">
+          <div class="section-kicker">Quick Start</div>
+          <h2 class="section-title">三步摆脱数据线束缚</h2>
+          <p class="section-desc">确保 Mac 已安装 Android <code>platform-tools</code>（<code>adb</code>），其余步骤均可在 AirADB 界面一键完成。</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card reveal" style="--stagger: 40ms;">
+            <span class="step-num">1</span>
+            <h4>开启系统原生热点</h4>
+            <p>在 AirADB 顶部点击「共享设置」，打开 macOS「互联网共享」，将有线网络共享给 Wi-Fi（建议 WPA2 个人级加密）。</p>
+          </div>
+          <div class="step-card reveal" style="--stagger: 110ms;">
+            <span class="step-num">2</span>
+            <h4>USB 接入并一键下发 Wi-Fi</h4>
+            <p>将手机或智能手表短时接入 USB，在 AirADB 中填写热点名称与密码，点击「下发并启用无线 ADB」即可自动连网并开启 <code>:5555</code>。</p>
+          </div>
+          <div class="step-card reveal" style="--stagger: 180ms;">
+            <span class="step-num">3</span>
+            <h4>拔线调试与自动重连</h4>
+            <p>拔掉数据线即可持续无线调试；后续设备重新连回热点时，点击顶部「自动重连热点」即可一键恢复 ADB 连接。</p>
+          </div>
+        </div>
+
+        <div class="cmd-strip reveal" style="--stagger: 220ms;">
+          <div>
+            <div style="font-size:12px;color:#94a3b8;margin-bottom:4px;">首次打开未公证开源应用若提示无法验证开发者，可运行：</div>
+            <code>xattr -cr /Applications/AirADB.app &amp;&amp; open /Applications/AirADB.app</code>
+          </div>
+          <button type="button" class="copy-btn" id="copyCmdBtn">复制命令</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-section">
+      <div class="container">
+        <div class="cta-box reveal">
+          <h2>立即体验 AirADB v1.0.0</h2>
+          <p>完全免费、MIT 开源、无联网追踪。下载 Universal 2 安装包，几秒内搭建你的专属 macOS 无线调试热点工作台。</p>
+          <div class="download-block centered">
+            <div class="cta-row">
+              <a class="btn-primary" data-dmg href="#" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>下载 Universal DMG</span>
+              </a>
+              <a class="btn-secondary" data-zip href="#" rel="noopener noreferrer">
+                <span>下载便携 ZIP</span>
+              </a>
+            </div>
+            <div class="meta-line tabular-nums">
+              <span>MIT 开源协议</span><span class="sep">·</span>
+              <span>macOS 13.0+</span><span class="sep">·</span>
+              <span>arm64 + x86_64</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>© <span id="yearNow">2026</span> Young · AirADB v1.0.0</div>
+      <div class="footer-links">
+        <a data-hub href="#">返回作品集</a>
+        <a data-gh-repo href="#" target="_blank" rel="noopener noreferrer">GitHub 源码</a>
+        <a data-gh-release href="#" target="_blank" rel="noopener noreferrer">Release v1.0.0</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const PAGE_CONFIG = {
+      hubUrl: 'https://develop.fanghai.xyz/',
+      repoUrl: 'https://github.com/zbytju/AirADB',
+      releaseUrl: 'https://github.com/zbytju/AirADB/releases/tag/v1.0.0',
+      dmgUrl: 'https://github.com/zbytju/AirADB/releases/download/v1.0.0/AirADB-v1.0.0-macOS-universal.dmg',
+      zipUrl: 'https://github.com/zbytju/AirADB/releases/download/v1.0.0/AirADB-v1.0.0-macOS-universal.zip'
+    };
+
+    (function initPage() {
+      document.querySelectorAll('[data-hub]').forEach(function (el) { el.href = PAGE_CONFIG.hubUrl; });
+      document.querySelectorAll('[data-gh-repo]').forEach(function (el) { el.href = PAGE_CONFIG.repoUrl; });
+      document.querySelectorAll('[data-gh-release]').forEach(function (el) { el.href = PAGE_CONFIG.releaseUrl; });
+      document.querySelectorAll('[data-dmg]').forEach(function (el) { el.href = PAGE_CONFIG.dmgUrl; });
+      document.querySelectorAll('[data-zip]').forEach(function (el) { el.href = PAGE_CONFIG.zipUrl; });
+
+      const yearEl = document.getElementById('yearNow');
+      if (yearEl) yearEl.textContent = String(Math.max(2026, new Date().getFullYear()));
+
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove('is-visible'); }, 2400);
+      }
+
+      const tabTitles = {
+        dash: 'AirADB — 热点无线调试工作台',
+        clients: 'bridge100 · 热点接入设备发现',
+        heal: 'macOS 15+ · 本地网络权限自愈'
+      };
+      const topbarTitle = document.getElementById('topbarTitle');
+      document.querySelectorAll('[data-tab]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.getAttribute('data-tab');
+          document.querySelectorAll('[data-tab]').forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          document.querySelectorAll('[data-view]').forEach(function (v) {
+            v.classList.toggle('is-active', v.getAttribute('data-view') === target);
+          });
+          if (topbarTitle && tabTitles[target]) topbarTitle.textContent = tabTitles[target];
+        });
+      });
+
+      const dashLog = document.getElementById('simDashLog');
+      const awakeBtn = document.getElementById('simAwakeBtn');
+      if (awakeBtn) {
+        awakeBtn.addEventListener('click', function () {
+          const on = awakeBtn.classList.toggle('is-active');
+          awakeBtn.textContent = on ? '已防休眠 ✓' : '开启防休眠';
+          if (dashLog) {
+            dashLog.innerHTML = '<div><span class="dim">[17:27:10]</span> <span class="ok">OK</span> ' +
+              (on ? '已为 DemoWatch 开启调试防休眠（wifi_sleep_policy=2）' : '已为 DemoWatch 恢复系统默认省电策略') + '</div>' +
+              '<div><span class="dim">[17:27:10]</span> <span class="accent">INFO</span> 无线保活心跳每 25 秒自动探测</div>';
+          }
+          showToast(on ? '已开启调试防休眠' : '已关闭调试防休眠');
+        });
+      }
+
+      const tcpBtn = document.getElementById('simTcpBtn');
+      if (tcpBtn) {
+        tcpBtn.addEventListener('click', function () {
+          const switched = tcpBtn.classList.toggle('is-active');
+          tcpBtn.textContent = switched ? '无线已连 :5555' : '一键转无线';
+          if (dashLog) {
+            dashLog.innerHTML = '<div><span class="dim">[17:27:22]</span> <span class="ok">OK</span> ' +
+              (switched ? 'adb tcpip 5555 && adb connect 192.168.2.12:5555 成功' : '已恢复 USB 调试预览状态') + '</div>' +
+              '<div><span class="dim">[17:27:22]</span> <span class="accent">INFO</span> 拔掉数据线后无线调试保持在线</div>';
+          }
+          showToast(switched ? '已模拟开启 DemoPhone 无线 ADB (:5555)' : '已重置预览状态');
+        });
+      }
+
+      const phoneBtn = document.getElementById('simConnectPhone');
+      if (phoneBtn) {
+        phoneBtn.addEventListener('click', function () {
+          const connected = phoneBtn.classList.toggle('is-active');
+          phoneBtn.textContent = connected ? '已连 ADB' : '连接 :5555';
+          showToast(connected ? '已连接 192.168.2.12:5555' : '已断开 192.168.2.12:5555');
+        });
+      }
+
+      const copyBtn = document.getElementById('copyCmdBtn');
+      const snippet = 'xattr -cr /Applications/AirADB.app && open /Applications/AirADB.app';
+      if (copyBtn) {
+        copyBtn.addEventListener('click', function () {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(snippet).then(function () {
+              showToast('首次启动命令已复制');
+            }).catch(function () {
+              showToast('请手动复制上方命令');
+            });
+          } else {
+            showToast('请手动复制上方命令');
+          }
+        });
+      }
+
+      const stageWrap = document.getElementById('stageWrap');
+      const stageTilt = document.getElementById('stageTilt');
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (stageWrap && stageTilt && !reducedMotion && window.matchMedia('(pointer: fine)').matches) {
+        stageWrap.addEventListener('mousemove', function (e) {
+          const rect = stageWrap.getBoundingClientRect();
+          const rx = ((e.clientY - rect.top) / rect.height - 0.5) * -6;
+          const ry = ((e.clientX - rect.top) / rect.width - 0.5) * 6;
+          stageTilt.style.transform = 'rotateX(' + rx.toFixed(2) + 'deg) rotateY(' + ry.toFixed(2) + 'deg)';
+        });
+        stageWrap.addEventListener('mouseleave', function () {
+          stageTilt.style.transform = 'rotateX(0deg) rotateY(0deg)';
+        });
+      }
+
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          document.documentElement.classList.add('hero-entered');
+          const heroBtn = document.getElementById('heroDownloadBtn');
+          if (heroBtn && !reducedMotion) {
+            setTimeout(function () { heroBtn.classList.add('sheen-run'); }, 880);
+          }
+        });
+      });
+
+      const revealEls = document.querySelectorAll('.reveal');
+      if (!reducedMotion && 'IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) { entry.target.classList.add('is-in'); observer.unobserve(entry.target); }
+          });
+        }, { threshold: 0.08, rootMargin: '0px 0px -36px 0px' });
+        revealEls.forEach(function (el) { observer.observe(el); });
+      } else {
+        revealEls.forEach(function (el) { el.classList.add('is-in'); });
+      }
+    })();
+  </script>
+</body>
+</html>
